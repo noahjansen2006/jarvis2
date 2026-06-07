@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-touch-fullscreen" content="yes">
+  <meta name="theme-color" content="#020810">
+  <title>J.A.R.V.I.S</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #020810;
+      --blue: #00aaff;
+      --blue-dim: rgba(0,170,255,0.45);
+      --blue-faint: rgba(0,170,255,0.12);
+      --panel-bg: rgba(0,18,36,0.62);
+      --panel-border: rgba(0,170,255,0.22);
+      --text-dim: rgba(0,170,255,0.45);
+      --font: 'Share Tech Mono', monospace;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--blue);
+      font-family: var(--font);
+      font-size: 11px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* Scan lines */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg,
+        transparent, transparent 3px,
+        rgba(0,170,255,0.015) 3px, rgba(0,170,255,0.015) 4px);
+      pointer-events: none;
+      z-index: 9997;
+    }
+
+    /* ── GRID ─────────────────────────────────── */
+    #app {
+      position: relative;
+      width: 100vw; height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(190px, 21%) 1fr minmax(190px, 21%);
+      grid-template-rows: minmax(110px, 16%) 1fr minmax(110px, 16%);
+      gap: 8px;
+      padding: 10px;
+    }
+
+    /* ── PANELS ───────────────────────────────── */
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      position: relative;
+      overflow: hidden;
+      padding: 10px 12px;
+    }
+    .panel::before, .panel::after {
+      content: '';
+      position: absolute;
+      width: 10px; height: 10px;
+      border-color: var(--blue);
+      border-style: solid;
+    }
+    .panel::before { top:-1px; left:-1px; border-width: 2px 0 0 2px; }
+    .panel::after  { bottom:-1px; right:-1px; border-width: 0 2px 2px 0; }
+
+    .panel-label {
+      font-size: 7.5px;
+      letter-spacing: 0.22em;
+      color: var(--text-dim);
+      margin-bottom: 7px;
+      text-transform: uppercase;
+    }
+
+    /* Center — no bg, just a flex container for the canvas */
+    .panel-center {
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      overflow: visible;
+    }
+
+    #eye-canvas { display: block; }
+
+    /* ── TOP LEFT: Clock + Weather ─────────────── */
+    .time-big { font-size: 30px; letter-spacing: 0.04em; line-height: 1; margin-bottom: 3px; }
+    .date-line { font-size: 8.5px; color: var(--text-dim); letter-spacing: 0.1em; margin-bottom: 9px; }
+    .wx-row { display: flex; align-items: center; gap: 10px; }
+    .wx-temp { font-size: 20px; }
+    .wx-desc { font-size: 8.5px; color: var(--text-dim); }
+    .wx-loc  { font-size: 7.5px; color: rgba(0,170,255,0.25); margin-top: 1px; }
+
+    /* ── TOP CENTER: Status ────────────────────── */
+    #panel-tc {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+    }
+    .status-main { font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; }
+    .status-sub  { font-size: 8px; color: var(--text-dim); margin-top: 3px; letter-spacing: 0.15em; }
+    .status-rel  { font-size: 7.5px; color: rgba(0,170,255,0.28); margin-top: 6px; letter-spacing: 0.12em; }
+    .dot {
+      display: inline-block; width: 6px; height: 6px;
+      border-radius: 50%; background: var(--blue);
+      margin-right: 7px; vertical-align: middle;
+      animation: blink-dot 2s ease-in-out infinite;
+    }
+    @keyframes blink-dot { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+    /* ── TOP RIGHT: Portfolio ──────────────────── */
+    .ticker-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 3.5px 0;
+      border-bottom: 1px solid rgba(0,170,255,0.09);
+      font-size: 9.5px;
+    }
+    .ticker-row:last-child { border-bottom: none; }
+    .t-sym  { letter-spacing: 0.08em; }
+    .t-px   { }
+    .t-chg  { font-size: 8.5px; }
+    .pos { color: #00ee88; }
+    .neg { color: #ff4040; }
+    .crypto-bar {
+      display: flex; justify-content: space-between;
+      font-size: 8px; color: var(--text-dim);
+      margin-top: 7px; padding-top: 5px;
+      border-top: 1px solid rgba(0,170,255,0.09);
+    }
+
+    /* ── MID LEFT: Data / Chart ────────────────── */
+    #panel-ml { display: flex; flex-direction: column; }
+    .data-grid { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+    .d-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(0,170,255,0.07);
+      font-size: 9px;
+    }
+    .d-row:last-child { border-bottom: none; }
+    .d-k { color: var(--text-dim); }
+    .d-v { color: var(--blue); }
+    #chart-canvas { display: none; flex: 1; min-height: 0; width: 100%; }
+
+    /* ── MID RIGHT: Tasks ──────────────────────── */
+    .task-item {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(0,170,255,0.07);
+      font-size: 9px;
+    }
+    .task-item:last-child { border-bottom: none; }
+    .task-bullet { color: var(--text-dim); flex-shrink: 0; }
+    .task-body { flex: 1; }
+    .task-title { line-height: 1.35; }
+    .task-deadline { font-size: 7.5px; color: var(--text-dim); margin-top: 2px; }
+    .p-bar { height: 2px; background: rgba(0,170,255,0.18); border-radius: 1px; margin-top: 3px; overflow: hidden; }
+    .p-fill { height: 100%; background: var(--blue); border-radius: 1px; transition: width 0.5s; }
+
+    /* ── BOTTOM LEFT: Waveform ─────────────────── */
+    #panel-bl { display: flex; flex-direction: column; }
+    #waveform-canvas { flex: 1; min-height: 0; width: 100%; display: block; }
+    .wv-lbl { font-size: 7.5px; color: var(--text-dim); letter-spacing: 0.15em; margin-top: 4px; }
+
+    /* ── BOTTOM CENTER: Transcript ─────────────── */
+    #panel-bc { display: flex; flex-direction: column; }
+    #transcript-scroll {
+      flex: 1; min-height: 0;
+      overflow-y: auto; display: flex; flex-direction: column-reverse;
+      gap: 3px;
+    }
+    #transcript-scroll::-webkit-scrollbar { display: none; }
+    .t-line { font-size: 8.5px; line-height: 1.4; padding: 2px 0; border-bottom: 1px solid rgba(0,170,255,0.05); animation: fadeUp 0.3s ease; }
+    .t-line.u { color: rgba(255,255,255,0.65); }
+    .t-line.j { color: var(--blue); }
+    .t-line.s { color: rgba(0,170,255,0.35); font-size: 7.5px; }
+    .t-line.interim { color: rgba(0,170,255,0.5); font-style: italic; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── BOTTOM RIGHT: Quick Actions ───────────── */
+    #panel-br { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
+    .q-btn {
+      background: rgba(0,170,255,0.06);
+      border: 1px solid rgba(0,170,255,0.28);
+      color: var(--blue); font-family: var(--font);
+      font-size: 8.5px; letter-spacing: 0.15em;
+      padding: 7px 10px; cursor: pointer;
+      text-align: left; text-transform: uppercase;
+      transition: all 0.18s; width: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .q-btn::before { content: '▸ '; color: var(--text-dim); }
+    .q-btn:hover, .q-btn:active { background: rgba(0,170,255,0.18); border-color: var(--blue); }
+
+    /* ── MODAL BASE ────────────────────────────── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(2,8,16,0.93);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9000;
+    }
+    .overlay.hidden { display: none; }
+
+    .m-box {
+      background: rgba(0,12,25,0.96);
+      border: 1px solid rgba(0,170,255,0.4);
+      padding: 34px; max-width: 450px; width: 92%;
+      position: relative;
+    }
+    .m-box::before,.m-box::after{content:'';position:absolute;width:16px;height:16px;border-color:var(--blue);border-style:solid;}
+    .m-box::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+    .m-box::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+
+    .m-title { font-size: 16px; letter-spacing: 0.35em; text-transform: uppercase; margin-bottom: 5px; }
+    .m-sub   { font-size: 8.5px; color: var(--text-dim); letter-spacing: 0.1em; margin-bottom: 26px; line-height: 1.6; }
+    .m-field { margin-bottom: 16px; }
+    .m-field label { display:block; font-size:7.5px; color:var(--text-dim); letter-spacing:0.22em; text-transform:uppercase; margin-bottom:6px; }
+    .m-field input {
+      width: 100%;
+      background: rgba(0,170,255,0.05);
+      border: 1px solid rgba(0,170,255,0.28);
+      color: var(--blue); font-family: var(--font); font-size: 12px;
+      padding: 10px 12px; outline: none; transition: border-color 0.2s;
+    }
+    .m-field input:focus { border-color: var(--blue); background: rgba(0,170,255,0.08); }
+    .m-field input::placeholder { color: rgba(0,170,255,0.28); }
+    .m-btn {
+      width: 100%;
+      background: rgba(0,170,255,0.1);
+      border: 1px solid rgba(0,170,255,0.45);
+      color: var(--blue); font-family: var(--font);
+      font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+      padding: 14px; cursor: pointer; margin-top: 8px; transition: all 0.2s;
+    }
+    .m-btn:hover { background: rgba(0,170,255,0.2); border-color: var(--blue); }
+    .m-err { font-size: 8.5px; color: #ff4040; margin-top: 9px; display: none; letter-spacing: 0.05em; }
+    .m-link { background:none;border:none;color:rgba(0,170,255,0.3);font-family:var(--font);font-size:8px;cursor:pointer;letter-spacing:0.1em;display:block;text-align:center;margin-top:14px; }
+
+    /* ── HELP OVERLAY ──────────────────────────── */
+    #help-overlay {
+      position: fixed; inset: 0;
+      background: rgba(2,8,16,0.95);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      z-index: 9100; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 36px;
+    }
+    #help-overlay.hidden { display: none; }
+    .h-title { font-size: 26px; letter-spacing: 0.4em; margin-bottom: 6px; text-align: center; }
+    .h-sub   { font-size: 9px; color: var(--text-dim); letter-spacing: 0.22em; margin-bottom: 30px; text-align: center; }
+    .h-grid  { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 620px; width: 100%; margin-bottom: 30px; }
+    .h-item  { background: rgba(0,170,255,0.05); border: 1px solid rgba(0,170,255,0.18); padding: 13px; }
+    .h-cmd   { font-size: 9px; color: var(--blue); margin-bottom: 4px; }
+    .h-desc  { font-size: 7.5px; color: var(--text-dim); line-height: 1.5; }
+    .h-tap   { font-size: 8.5px; color: var(--text-dim); letter-spacing: 0.22em; text-transform: uppercase; animation: blink-dim 2s ease-in-out infinite; }
+    @keyframes blink-dim { 0%,100%{opacity:0.45} 50%{opacity:1} }
+
+    /* ── FOCUS OVERLAY ─────────────────────────── */
+    #focus-overlay {
+      position: fixed; inset: 0;
+      background: rgba(2,8,16,0.88);
+      z-index: 8000; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    #focus-overlay.hidden { display: none; }
+    #focus-canvas { position: absolute; }
+    #focus-time-txt { font-size: 52px; letter-spacing: 0.12em; color: rgba(0,170,255,0.55); z-index: 1; }
+
+    /* ── PRIVATE OVERLAY ───────────────────────── */
+    #private-overlay {
+      position: fixed; inset: 0; background: var(--bg);
+      z-index: 8500;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    }
+    #private-overlay.hidden { display: none; }
+    #priv-clock { font-size: 70px; letter-spacing: 0.1em; color: rgba(0,170,255,0.22); }
+    #priv-lbl   { font-size: 8px; letter-spacing: 0.4em; color: rgba(0,170,255,0.16); text-transform: uppercase; }
+
+    * { scrollbar-width: none; }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ MAIN HUD ════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- TOP LEFT -->
+  <div class="panel" id="panel-tl">
+    <div class="panel-label">SYSTEM CLOCK / ENV</div>
+    <div class="time-big" id="time-display">--:--:--</div>
+    <div class="date-line" id="date-display">ACQUIRING DATE...</div>
+    <div class="wx-row">
+      <span class="wx-temp" id="wx-temp">--°C</span>
+      <div>
+        <div class="wx-desc" id="wx-desc">ACQUIRING DATA</div>
+        <div class="wx-loc">VENLO, NL</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP CENTER -->
+  <div class="panel" id="panel-tc">
+    <div class="status-main"><span class="dot" id="status-dot"></span><span id="status-text">STANDBY</span></div>
+    <div class="status-sub" id="status-sub">INITIALIZING</div>
+    <div class="status-rel" id="rel-text"></div>
+  </div>
+
+  <!-- TOP RIGHT -->
+  <div class="panel" id="panel-tr">
+    <div class="panel-label">MARKET FEED</div>
+    <div id="ticker-list"><div class="d-k" style="font-size:8.5px">LOADING MARKET DATA...</div></div>
+    <div class="crypto-bar">
+      <span id="btc-px">BTC ···</span>
+      <span id="eth-px">ETH ···</span>
+    </div>
+  </div>
+
+  <!-- MID LEFT -->
+  <div class="panel" id="panel-ml">
+    <div class="panel-label" id="ml-lbl">DATA FEED</div>
+    <div class="data-grid" id="data-default">
+      <div class="d-row"><span class="d-k">STATUS</span><span class="d-v" id="dd-status">NOMINAL</span></div>
+      <div class="d-row"><span class="d-k">SESSION</span><span class="d-v" id="dd-session">0 MIN</span></div>
+      <div class="d-row"><span class="d-k">MEMORIES</span><span class="d-v" id="dd-mem">0</span></div>
+      <div class="d-row"><span class="d-k">GOALS</span><span class="d-v" id="dd-goals">0 ACTIVE</span></div>
+      <div class="d-row"><span class="d-k">POSITIONS</span><span class="d-v" id="dd-pos">0</span></div>
+      <div class="d-row"><span class="d-k">LOGGED</span><span class="d-v" id="dd-hours">0.0H</span></div>
+    </div>
+    <canvas id="chart-canvas"></canvas>
+  </div>
+
+  <!-- CENTER EYE -->
+  <div class="panel-center" id="panel-center">
+    <canvas id="eye-canvas"></canvas>
+  </div>
+
+  <!-- MID RIGHT -->
+  <div class="panel" id="panel-mr">
+    <div class="panel-label">OBJECTIVES</div>
+    <div id="task-list"><div class="d-k" style="font-size:8.5px">NO ACTIVE OBJECTIVES</div></div>
+  </div>
+
+  <!-- BOTTOM LEFT -->
+  <div class="panel" id="panel-bl">
+    <div class="panel-label" id="wv-lbl">AUDIO MONITOR</div>
+    <canvas id="waveform-canvas"></canvas>
+  </div>
+
+  <!-- BOTTOM CENTER -->
+  <div class="panel" id="panel-bc">
+    <div class="panel-label">TRANSCRIPT</div>
+    <div id="transcript-scroll"></div>
+  </div>
+
+  <!-- BOTTOM RIGHT -->
+  <div class="panel" id="panel-br">
+    <div class="panel-label">QUICK ACCESS</div>
+    <button class="q-btn" onclick="triggerBriefing()">BRIEFING</button>
+    <button class="q-btn" onclick="triggerFocusMode()">FOCUS MODE</button>
+    <button class="q-btn" onclick="triggerPortfolio()">PORTFOLIO</button>
+    <button class="q-btn" onclick="triggerTasks()">TASKS</button>
+    <button class="q-btn" onclick="triggerPrivate()">PRIVATE MODE</button>
+  </div>
+
+</div>
+
+<!-- ═══ SETUP MODAL ══════════════════════════════════════════ -->
+<div class="overlay hidden" id="setup-modal">
+  <div class="m-box">
+    <div class="m-title">J.A.R.V.I.S</div>
+    <div class="m-sub">JUST A RATHER VERY INTELLIGENT SYSTEM<br>FIRST-TIME CONFIGURATION REQUIRED</div>
+    <div class="m-field"><label>YOUR NAME</label><input type="text" id="s-name" placeholder="HOW SHOULD I ADDRESS YOU?" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+    <div class="m-field"><label>ANTHROPIC API KEY</label><input type="password" id="s-key" placeholder="sk-ant-..." autocomplete="off"></div>
+    <div class="m-field"><label>SECURITY PASSPHRASE</label><input type="password" id="s-pass" placeholder="USED TO ENCRYPT YOUR API KEY" autocomplete="off"></div>
+    <button class="m-btn" onclick="completeSetup()">INITIALIZE SYSTEM</button>
+    <div class="m-err" id="setup-err">CONFIGURATION ERROR — CHECK FIELDS</div>
+  </div>
+</div>
+
+<!-- ═══ UNLOCK MODAL ═════════════════════════════════════════ -->
+<div class="overlay hidden" id="unlock-modal">
+  <div class="m-box">
+    <div class="m-title">J.A.R.V.I.S</div>
+    <div class="m-sub">AUTHENTICATION REQUIRED<br>ENTER PASSPHRASE TO RESUME SESSION</div>
+    <div class="m-field"><label>PASSPHRASE</label><input type="password" id="u-pass" placeholder="···" autocomplete="off"></div>
+    <button class="m-btn" onclick="unlockSystem()">AUTHENTICATE</button>
+    <div class="m-err" id="unlock-err">INVALID PASSPHRASE — ACCESS DENIED</div>
+    <button class="m-link" onclick="resetSystem()">RESET SYSTEM</button>
+  </div>
+</div>
+
+<!-- ═══ HELP OVERLAY ═════════════════════════════════════════ -->
+<div id="help-overlay" class="hidden" onclick="dismissHelp()">
+  <div class="h-title">J.A.R.V.I.S</div>
+  <div class="h-sub">VOICE INTERFACE ACTIVE — SAY "HEY JARVIS" TO BEGIN</div>
+  <div class="h-grid">
+    <div class="h-item"><div class="h-cmd">"Hey Jarvis, [question]"</div><div class="h-desc">Ask anything. Full memory context is injected automatically.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, remember that [X]"</div><div class="h-desc">Saves a fact to long-term memory with date and importance tagging.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, my goal is [X] by [date]"</div><div class="h-desc">Tracks an objective with progress monitoring in the HUD.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, I bought [TICKER] at [price]"</div><div class="h-desc">Logs a portfolio position for tracking and briefings.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, show [TICKER] chart"</div><div class="h-desc">Renders a 3-month price chart in the data panel.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, focus mode [N] minutes"</div><div class="h-desc">Countdown timer. Eye dims. Jarvis goes silent.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, briefing"</div><div class="h-desc">Weather, top task, portfolio and memory summary.</div></div>
+    <div class="h-item"><div class="h-cmd">"Jarvis, private mode"</div><div class="h-desc">Hides all data. Clock only. Say "resume" to restore.</div></div>
+  </div>
+  <div class="h-tap">TAP ANYWHERE TO DISMISS</div>
+</div>
+
+<!-- ═══ FOCUS OVERLAY ════════════════════════════════════════ -->
+<div id="focus-overlay" class="hidden">
+  <canvas id="focus-canvas"></canvas>
+  <div id="focus-time-txt">00:00</div>
+</div>
+
+<!-- ═══ PRIVATE OVERLAY ══════════════════════════════════════ -->
+<div id="private-overlay" class="hidden">
+  <div id="priv-clock">--:--</div>
+  <div id="priv-lbl">PRIVATE MODE — SAY "RESUME" TO RESTORE</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     J.A.R.V.I.S — CORE LOGIC
+═══════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ============================================================
+   CONFIG
+============================================================ */
+const VENLO = { lat: 51.37, lon: 6.17 };
+const MARKET_REFRESH_MS = 5 * 60 * 1000;
+
+const MOOD_COLORS = {
+  neutral:   { r: 0,   g: 170, b: 255 },
+  alert:     { r: 255, g: 165, b: 0   },
+  happy:     { r: 0,   g: 240, b: 110 },
+  concerned: { r: 255, g: 55,  b: 55  }
+};
+
+const STRESS_KEYWORDS = [
+  'deadline','urgent','stressed','stress',"can't sleep",'anxious',
+  'anxiety','overwhelmed','panic','burnout','exhausted'
+];
+
+const WMO = {
+  0:'CLEAR',1:'MAINLY CLEAR',2:'PARTLY CLOUDY',3:'OVERCAST',
+  45:'FOG',48:'RIME FOG',51:'LIGHT DRIZZLE',53:'DRIZZLE',
+  55:'HEAVY DRIZZLE',61:'LIGHT RAIN',63:'RAIN',65:'HEAVY RAIN',
+  71:'LIGHT SNOW',73:'SNOW',75:'HEAVY SNOW',80:'SHOWERS',
+  81:'RAIN SHOWERS',82:'VIOLENT SHOWERS',95:'THUNDERSTORM',
+  96:'THUNDERSTORM W/HAIL',99:'SEVERE THUNDERSTORM'
+};
+
+/* ============================================================
+   STATE
+============================================================ */
+const S = {
+  mood: 'neutral',
+  mc:   { ...MOOD_COLORS.neutral },   // current color (lerped)
+  tmc:  { ...MOOD_COLORS.neutral },   // target color
+
+  awake: false,         // command active
+  processing: false,
+  speaking: false,
+  listening: false,     // recognition running
+  idle: false,          // screensaver
+  idleT: 0,             // figure-8 param
+  lastInteract: Date.now(),
+  idleTimer: null,
+
+  iris: 1.0,            // scale
+  targetIris: 1.0,
+
+  pupil: { x: 0, y: 0 },    // current (lerped)
+  eyeTgt: { x: 0, y: 0 },   // target (from mouse)
+
+  blinkState: 0, blinkProg: 0, blinkTimer: 0, nextBlink: 3000,
+
+  rings: [
+    { a: 0, spd: 0.009,  base: 0.009  },
+    { a: 1.05, spd: -0.006, base: -0.006 },
+    { a: 0.52, spd: 0.013,  base: 0.013  }
+  ],
+
+  focusMode: false, focusEnd: 0,
+  privateMode: false,
+
+  apiKey: null,
+  userName: '',
+  interactionHours: 0,
+  sessionStart: Date.now(),
+
+  analyser: null,
+  waveData: null,
+
+  chartInst: null,
+  marketData: {},
+  weatherData: null,
+
+  awakeTimer: null,
+  recognition: null,
+  synth: null,
+  voicesLoaded: false,
+
+  wakeLock: null,
+  interimEl: null,
+
+  canvasSize: 0,
+  eyeR: 0,
+  cx: 0, cy: 0
+};
+
+/* ============================================================
+   MEMORY — 8 LAYERS
+============================================================ */
+const MEM_KEY = 'jarvis_v2_memory';
+const DEF_MEM = {
+  shortTerm:    [],
+  longTerm:     [],
+  semantic:     [],
+  preferences:  { tone:'formal', humor:'dry', responseLength:'concise', chartStyle:'line', name:'' },
+  relationships:[],
+  goals:        [],
+  schedule:     [],
+  portfolio:    []
+};
+let MEM = JSON.parse(JSON.stringify(DEF_MEM));
+
+function saveMem() {
+  try { localStorage.setItem(MEM_KEY, JSON.stringify(MEM)); } catch(e) {}
+}
+
+function loadMem() {
+  try {
+    const raw = localStorage.getItem(MEM_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    MEM = { ...DEF_MEM, ...parsed };
+    if (!MEM.preferences) MEM.preferences = { ...DEF_MEM.preferences };
+    ['shortTerm','longTerm','semantic','relationships','goals','schedule','portfolio'].forEach(k => {
+      if (!Array.isArray(MEM[k])) MEM[k] = [];
+    });
+  } catch(e) { MEM = JSON.parse(JSON.stringify(DEF_MEM)); }
+}
+
+function addLongTerm(content, emotion = 'neutral', importance = 'medium') {
+  MEM.longTerm.push({
+    date: new Date().toLocaleDateString('en-GB'),
+    content, emotion, importance
+  });
+  if (MEM.longTerm.length > 200) MEM.longTerm.shift();
+  saveMem();
+}
+
+function addShortTerm(role, content) {
+  MEM.shortTerm.push({ role, content });
+  if (MEM.shortTerm.length > 20) MEM.shortTerm.shift();
+  saveMem();
+}
+
+/* ============================================================
+   ENCRYPTION (AES-GCM + PBKDF2)
+============================================================ */
+const KEY_STORE = 'jarvis_v2_key';
+
+async function encryptKey(apiKey, passphrase) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv   = crypto.getRandomValues(new Uint8Array(12));
+  const km = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const aes = await crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations:100000, hash:'SHA-256' }, km,
+    { name:'AES-GCM', length:256 }, false, ['encrypt']
+  );
+  const cipher = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, aes, enc.encode(apiKey));
+  try {
+    localStorage.setItem(KEY_STORE, JSON.stringify({
+      d: Array.from(new Uint8Array(cipher)),
+      iv: Array.from(iv),
+      salt: Array.from(salt)
+    }));
+  } catch(e) {}
+}
+
+async function decryptKey(passphrase) {
+  try {
+    const raw = localStorage.getItem(KEY_STORE);
+    if (!raw) return null;
+    const { d, iv, salt } = JSON.parse(raw);
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const km = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    const aes = await crypto.subtle.deriveKey(
+      { name:'PBKDF2', salt: new Uint8Array(salt), iterations:100000, hash:'SHA-256' }, km,
+      { name:'AES-GCM', length:256 }, false, ['decrypt']
+    );
+    const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv: new Uint8Array(iv) }, aes, new Uint8Array(d));
+    return dec.decode(plain);
+  } catch(e) { return null; }
+}
+
+/* ============================================================
+   CANVAS REFERENCES
+============================================================ */
+const eyeCanvas  = document.getElementById('eye-canvas');
+const eyeCtx     = eyeCanvas.getContext('2d');
+const wvCanvas   = document.getElementById('waveform-canvas');
+const wvCtx      = wvCanvas.getContext('2d');
+const fcCanvas   = document.getElementById('focus-canvas');
+const fcCtx      = fcCanvas.getContext('2d');
+const chartCanvas = document.getElementById('chart-canvas');
+
+/* ============================================================
+   EYE CANVAS — RESIZE
+============================================================ */
+function resizeEye() {
+  const par = document.getElementById('panel-center');
+  const sz  = Math.min(par.clientWidth, par.clientHeight) * 0.96;
+  const dpr = window.devicePixelRatio || 1;
+  eyeCanvas.width  = Math.round(sz * dpr);
+  eyeCanvas.height = Math.round(sz * dpr);
+  eyeCanvas.style.width  = sz + 'px';
+  eyeCanvas.style.height = sz + 'px';
+  eyeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  S.canvasSize = sz;
+  S.cx = sz / 2;  S.cy = sz / 2;
+  S.eyeR = sz * 0.305;
+}
+
+function resizeWaveform() {
+  const par = document.getElementById('panel-bl');
+  wvCanvas.width  = par.clientWidth  - 24;
+  wvCanvas.height = par.clientHeight - 52;
+}
+
+/* ============================================================
+   COLOR HELPERS
+============================================================ */
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function mcStr(alpha = 1) {
+  const { r, g, b } = S.mc;
+  return `rgba(${r|0},${g|0},${b|0},${alpha})`;
+}
+
+function lerpMoodColor() {
+  S.mc.r = lerp(S.mc.r, S.tmc.r, 0.04);
+  S.mc.g = lerp(S.mc.g, S.tmc.g, 0.04);
+  S.mc.b = lerp(S.mc.b, S.tmc.b, 0.04);
+}
+
+function setMood(mood) {
+  S.mood = mood;
+  S.tmc = { ...MOOD_COLORS[mood] || MOOD_COLORS.neutral };
+}
+
+/* ============================================================
+   EYE DRAW
+============================================================ */
+function drawEye(ts) {
+  const { canvasSize: cs, cx, cy, eyeR: baseR, mc } = S;
+  if (cs === 0) return;
+
+  eyeCtx.clearRect(0, 0, cs, cs);
+
+  const hour = new Date().getHours();
+  const nightFactor = (hour >= 0 && hour < 5) ? 0.45 : 1.0;
+  const r = baseR * S.iris;
+
+  /* ── OUTER ATMOSPHERIC GLOW ── */
+  const atm = eyeCtx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 2.6);
+  atm.addColorStop(0,   mcStr(0.09 * nightFactor));
+  atm.addColorStop(0.5, mcStr(0.04 * nightFactor));
+  atm.addColorStop(1,   'transparent');
+  eyeCtx.beginPath();
+  eyeCtx.arc(cx, cy, r * 2.6, 0, Math.PI * 2);
+  eyeCtx.fillStyle = atm;
+  eyeCtx.fill();
+
+  /* ── THREE ORBITAL RINGS ── */
+  const rConf = [
+    { rFac: 1.32, segs: 28, gap: 0.09, lw: 1.2, brightEvery: 7  },
+    { rFac: 1.56, segs: 18, gap: 0.14, lw: 1.5, brightEvery: 5  },
+    { rFac: 1.8,  segs: 36, gap: 0.06, lw: 0.9, brightEvery: 9  }
+  ];
+
+  S.rings.forEach((ring, i) => {
+    const conf  = rConf[i];
+    const rr    = r * conf.rFac;
+    const segA  = (Math.PI * 2) / conf.segs;
+
+    eyeCtx.save();
+    eyeCtx.translate(cx, cy);
+    eyeCtx.rotate(ring.a);
+
+    for (let s = 0; s < conf.segs; s++) {
+      const bright  = (s % conf.brightEvery === 0);
+      const sa      = s * segA + conf.gap / 2;
+      const ea      = (s + 1) * segA - conf.gap / 2;
+
+      eyeCtx.beginPath();
+      eyeCtx.arc(0, 0, rr, sa, ea);
+      eyeCtx.strokeStyle = mcStr(bright ? 0.85 * nightFactor : 0.28 * nightFactor);
+      eyeCtx.lineWidth   = bright ? conf.lw * 2.2 : conf.lw;
+      eyeCtx.stroke();
+
+      if (bright) {
+        const mid = (sa + ea) / 2;
+        const ix = Math.cos(mid) * rr, iy = Math.sin(mid) * rr;
+        const ox = Math.cos(mid) * (rr + 9), oy = Math.sin(mid) * (rr + 9);
+        eyeCtx.beginPath();
+        eyeCtx.moveTo(ix, iy);
+        eyeCtx.lineTo(ox, oy);
+        eyeCtx.strokeStyle = mcStr(0.75 * nightFactor);
+        eyeCtx.lineWidth = 1.5;
+        eyeCtx.stroke();
+      }
+    }
+
+    eyeCtx.restore();
+    ring.a += ring.spd;
+  });
+
+  /* ── IRIS BODY ── */
+  const iGrad = eyeCtx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  iGrad.addColorStop(0,   '#020810');
+  iGrad.addColorStop(0.28, `rgba(${mc.r*.09|0},${mc.g*.09|0},${mc.b*.14|0},1)`);
+  iGrad.addColorStop(0.65, `rgba(${mc.r*.04|0},${mc.g*.04|0},${mc.b*.08|0},1)`);
+  iGrad.addColorStop(1,   '#020810');
+  eyeCtx.beginPath();
+  eyeCtx.arc(cx, cy, r, 0, Math.PI * 2);
+  eyeCtx.fillStyle = iGrad;
+  eyeCtx.fill();
+
+  /* ── IRIS CONCENTRIC RINGS ── */
+  const ringCount = 14;
+  for (let i = 0; i < ringCount; i++) {
+    const rr    = (i / ringCount) * r;
+    const alpha = (0.07 + 0.14 * Math.sin((i / ringCount) * Math.PI)) * nightFactor;
+    eyeCtx.beginPath();
+    eyeCtx.arc(cx, cy, rr, 0, Math.PI * 2);
+    eyeCtx.strokeStyle = mcStr(alpha);
+    eyeCtx.lineWidth = i % 3 === 0 ? 1 : 0.5;
+    eyeCtx.stroke();
+  }
+
+  /* ── IRIS RADIAL DETAIL ── */
+  const radN = 48;
+  for (let i = 0; i < radN; i++) {
+    const angle = (i / radN) * Math.PI * 2;
+    const iR = r * 0.22, oR = r * (0.7 + 0.12 * Math.sin(i * 5));
+    eyeCtx.beginPath();
+    eyeCtx.moveTo(cx + Math.cos(angle) * iR, cy + Math.sin(angle) * iR);
+    eyeCtx.lineTo(cx + Math.cos(angle) * oR, cy + Math.sin(angle) * oR);
+    eyeCtx.strokeStyle = mcStr((0.04 + 0.04 * Math.sin(i * 11)) * nightFactor);
+    eyeCtx.lineWidth = 0.5;
+    eyeCtx.stroke();
+  }
+
+  /* ── IRIS OUTER EDGE ── */
+  eyeCtx.beginPath();
+  eyeCtx.arc(cx, cy, r, 0, Math.PI * 2);
+  eyeCtx.strokeStyle = mcStr(0.65 * nightFactor);
+  eyeCtx.lineWidth = 2;
+  eyeCtx.stroke();
+
+  /* ── HEX DETAIL RING (inner) ── */
+  eyeCtx.beginPath();
+  eyeCtx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
+  eyeCtx.strokeStyle = mcStr(0.22 * nightFactor);
+  eyeCtx.lineWidth = 0.8;
+  eyeCtx.stroke();
+
+  /* ── PUPIL POSITION ── */
+  const maxOff = r * 0.32;
+  let px, py;
+
+  if (S.idle) {
+    S.idleT += 0.0022;
+    const t = S.idleT;
+    const a = maxOff * 0.9;
+    const d = 1 + Math.sin(t) * Math.sin(t);
+    px = cx + (a * Math.cos(t)) / d;
+    py = cy + (a * Math.sin(t) * Math.cos(t)) / d;
+  } else {
+    S.pupil.x = lerp(S.pupil.x, S.eyeTgt.x, 0.07);
+    S.pupil.y = lerp(S.pupil.y, S.eyeTgt.y, 0.07);
+    px = cx + S.pupil.x;
+    py = cy + S.pupil.y;
+  }
+
+  const pupilR = r * 0.27 * (S.processing ? 0.55 : 1.0);
+  const pulse  = S.speaking ? Math.sin(ts * 0.012) * r * 0.035 : 0;
+
+  /* Pupil glow */
+  const pg = eyeCtx.createRadialGradient(px, py, 0, px, py, pupilR + pulse + r * 0.12);
+  pg.addColorStop(0, mcStr(0.32 * nightFactor));
+  pg.addColorStop(1, 'transparent');
+  eyeCtx.beginPath();
+  eyeCtx.arc(px, py, pupilR + pulse + r * 0.12, 0, Math.PI * 2);
+  eyeCtx.fillStyle = pg;
+  eyeCtx.fill();
+
+  /* Pupil body */
+  eyeCtx.beginPath();
+  eyeCtx.arc(px, py, pupilR + pulse, 0, Math.PI * 2);
+  eyeCtx.fillStyle = '#020810';
+  eyeCtx.fill();
+  eyeCtx.strokeStyle = mcStr(0.88 * nightFactor);
+  eyeCtx.lineWidth = 1.8;
+  eyeCtx.stroke();
+
+  /* Pupil inner glow */
+  const pig = eyeCtx.createRadialGradient(px, py, 0, px, py, pupilR * 0.55);
+  pig.addColorStop(0, mcStr(0.45 * nightFactor));
+  pig.addColorStop(1, 'transparent');
+  eyeCtx.beginPath();
+  eyeCtx.arc(px, py, pupilR * 0.55, 0, Math.PI * 2);
+  eyeCtx.fillStyle = pig;
+  eyeCtx.fill();
+
+  /* Specular glint */
+  eyeCtx.beginPath();
+  eyeCtx.arc(px - pupilR * 0.27, py - pupilR * 0.27, pupilR * 0.09, 0, Math.PI * 2);
+  eyeCtx.fillStyle = `rgba(255,255,255,${0.55 * nightFactor})`;
+  eyeCtx.fill();
+
+  /* ── BLINK EYELIDS ── */
+  if (S.blinkState > 0 && S.blinkProg > 0) {
+    eyeCtx.save();
+    eyeCtx.beginPath();
+    eyeCtx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+    eyeCtx.clip();
+    eyeCtx.fillStyle = '#020810';
+    eyeCtx.fillRect(cx - r - 2, cy - r - 2, (r + 2) * 2, (r + 2) * S.blinkProg);
+    eyeCtx.fillRect(cx - r - 2, cy + r + 2 - (r + 2) * S.blinkProg, (r + 2) * 2, (r + 2) * S.blinkProg);
+    eyeCtx.restore();
+  }
+
+  /* ── RING SPEED MANAGEMENT ── */
+  const targetSpd = S.processing ? 4.2 : (S.awake ? 2.5 : 1.0);
+  S.rings.forEach(ring => {
+    ring.spd = lerp(ring.spd, ring.base * targetSpd, 0.06);
+  });
+
+  /* ── LERP IRIS + COLOR ── */
+  S.iris  = lerp(S.iris, S.targetIris, 0.055);
+  lerpMoodColor();
+}
+
+function updateBlink() {
+  const hour = new Date().getHours();
+  const sleepy = (hour >= 0 && hour < 5);
+
+  S.blinkTimer += 16;
+  const rate = sleepy ? S.nextBlink * 2.5 : S.nextBlink;
+
+  if (S.blinkState === 0 && S.blinkTimer > rate) {
+    S.blinkState = 1; S.blinkProg = 0; S.blinkTimer = 0;
+    S.nextBlink = 1800 + Math.random() * 4500;
+  }
+  if (S.blinkState === 1) {
+    S.blinkProg = Math.min(1, S.blinkProg + (sleepy ? 0.08 : 0.14));
+    if (S.blinkProg >= 1) S.blinkState = 2;
+  }
+  if (S.blinkState === 2) {
+    S.blinkProg = Math.max(0, S.blinkProg - 0.1);
+    if (S.blinkProg <= 0) { S.blinkState = 0; }
+  }
+}
+
+/* ============================================================
+   WAVEFORM
+============================================================ */
+async function initAudio() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const ctx    = new (window.AudioContext || window.webkitAudioContext)();
+    const src    = ctx.createMediaStreamSource(stream);
+    S.analyser   = ctx.createAnalyser();
+    S.analyser.fftSize = 256;
+    S.waveData   = new Uint8Array(S.analyser.frequencyBinCount);
+    src.connect(S.analyser);
+  } catch(e) {
+    addTranscript('MIC ACCESS DENIED — VOICE COMMANDS UNAVAILABLE', 's');
+  }
+}
+
+function drawWaveform() {
+  const w = wvCanvas.width, h = wvCanvas.height;
+  if (!w || !h) return;
+  wvCtx.clearRect(0, 0, w, h);
+
+  if (!S.analyser) {
+    // Draw idle flat line
+    wvCtx.beginPath();
+    wvCtx.moveTo(0, h / 2);
+    wvCtx.lineTo(w, h / 2);
+    wvCtx.strokeStyle = `rgba(0,170,255,0.15)`;
+    wvCtx.lineWidth = 1;
+    wvCtx.stroke();
+    return;
+  }
+
+  S.analyser.getByteFrequencyData(S.waveData);
+  const bw = w / S.waveData.length;
+
+  S.waveData.forEach((val, i) => {
+    const bh    = (val / 255) * h;
+    const alpha = 0.25 + (val / 255) * 0.75;
+    wvCtx.fillStyle = `rgba(${S.mc.r|0},${S.mc.g|0},${S.mc.b|0},${alpha})`;
+    wvCtx.fillRect(i * bw, h - bh, Math.max(1, bw - 1), bh);
+  });
+}
+
+/* ============================================================
+   FOCUS CANVAS
+============================================================ */
+function drawFocus() {
+  if (S.focusMode === false) return;
+  const now  = Date.now();
+  const remaining = Math.max(0, S.focusEnd - now);
+  const total = S.focusMinutes * 60 * 1000;
+  const frac  = remaining / total;
+
+  const fw = fcCanvas.width, fh = fcCanvas.height;
+  fcCtx.clearRect(0, 0, fw, fh);
+
+  const cx = fw / 2, cy = fh / 2, radius = Math.min(cx, cy) - 10;
+
+  // Track ring
+  fcCtx.beginPath();
+  fcCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+  fcCtx.strokeStyle = 'rgba(0,170,255,0.12)';
+  fcCtx.lineWidth = 6;
+  fcCtx.stroke();
+
+  // Progress arc
+  fcCtx.beginPath();
+  fcCtx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+  fcCtx.strokeStyle = `rgba(${S.mc.r|0},${S.mc.g|0},${S.mc.b|0},0.7)`;
+  fcCtx.lineWidth = 6;
+  fcCtx.stroke();
+
+  // Time text
+  const secs = Math.ceil(remaining / 1000);
+  const m    = String(Math.floor(secs / 60)).padStart(2, '0');
+  const s    = String(secs % 60).padStart(2, '0');
+  document.getElementById('focus-time-txt').textContent = `${m}:${s}`;
+
+  if (remaining <= 0) {
+    endFocusMode();
+  }
+}
+
+/* ============================================================
+   VOICE SYSTEM
+============================================================ */
+function initVoice() {
+  S.synth = window.speechSynthesis;
+  if (S.synth) {
+    const loadVoices = () => { S.voicesLoaded = true; };
+    S.synth.getVoices();
+    S.synth.addEventListener('voiceschanged', loadVoices);
+    setTimeout(loadVoices, 800);
+  }
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setStatus('VOICE N/A', 'BROWSER UNSUPPORTED');
+    addTranscript('SPEECH RECOGNITION UNAVAILABLE IN THIS BROWSER', 's');
+    return;
+  }
+
+  const rec = new SR();
+  rec.continuous      = true;
+  rec.interimResults  = true;
+  rec.lang            = 'en-GB';
+  rec.maxAlternatives = 1;
+  S.recognition = rec;
+
+  rec.onresult = (ev) => {
+    let interim = '', final_ = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const txt = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) final_ += txt;
+      else interim += txt;
+    }
+
+    resetIdleTimer();
+
+    const combined  = (final_ + interim).toLowerCase().trim();
+    const hasWake   = combined.includes('hey jarvis') || combined.includes('hi jarvis');
+
+    if (!S.awake) {
+      if (hasWake) {
+        const afterWake = extractAfterWake(final_ + interim);
+        wakeUp();
+        if (afterWake.length > 2) {
+          setTimeout(() => processCommand(afterWake), 300);
+        }
+      }
+    } else {
+      if (interim) updateInterim(interim);
+      if (final_.trim().length > 0) {
+        updateInterim('');
+        processCommand(final_.trim());
+      }
+    }
+  };
+
+  rec.onerror = (ev) => {
+    if (ev.error === 'not-allowed') addTranscript('MIC PERMISSION DENIED', 's');
+  };
+
+  rec.onend = () => {
+    if (!S.focusMode) {
+      try { rec.start(); } catch(e) {}
+    }
+  };
+
+  try {
+    rec.start();
+    S.listening = true;
+    setStatus('LISTENING', 'AWAITING WAKE WORD');
+  } catch(e) {
+    setStatus('VOICE ERROR', e.message.toUpperCase());
+  }
+}
+
+function extractAfterWake(text) {
+  const lower = text.toLowerCase();
+  const idx   = lower.search(/hey jarvis|hi jarvis/);
+  if (idx < 0) return '';
+  return text.substring(idx + 10).trim();
+}
+
+function wakeUp() {
+  if (S.focusMode) return;
+  S.awake = true;
+  S.targetIris = 1.28;
+  setMood('alert');
+  setStatus('LISTENING', 'SPEAK YOUR COMMAND');
+  addTranscript('[ WAKE WORD DETECTED ]', 's');
+  if (S.synth) S.synth.cancel();
+
+  clearTimeout(S.awakeTimer);
+  S.awakeTimer = setTimeout(() => {
+    if (S.awake && !S.processing) { S.awake = false; goIdle(); setStatus('LISTENING','AWAITING WAKE WORD'); }
+  }, 12000);
+}
+
+function goIdle() {
+  S.awake = false;
+  S.targetIris = 1.0;
+  setMood('neutral');
+  updateInterim('');
+}
+
+function speak(text) {
+  if (!S.synth || S.focusMode || !text) return;
+  S.synth.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.pitch = 0.75;
+  utter.rate  = 0.88;
+
+  const voices = S.synth.getVoices();
+  let voice = voices.find(v => v.name.toLowerCase().includes('google uk english male'));
+  if (!voice) voice = voices.find(v => /daniel/i.test(v.name) && v.lang === 'en-GB');
+  if (!voice) voice = voices.find(v => v.lang === 'en-GB');
+  if (!voice) voice = voices.find(v => v.lang.startsWith('en'));
+  if (voice) utter.voice = voice;
+
+  utter.onstart = () => { S.speaking = true;  setStatus('SPEAKING', ''); };
+  utter.onend   = () => { S.speaking = false; setStatus('LISTENING', 'AWAITING WAKE WORD'); };
+  S.synth.speak(utter);
+}
+
+/* ============================================================
+   IDLE / SCREENSAVER
+============================================================ */
+function resetIdleTimer() {
+  S.lastInteract = Date.now();
+  if (S.idle) {
+    S.idle = false;
+    S.targetIris = 1.0;
+  }
+  clearTimeout(S.idleTimer);
+  S.idleTimer = setTimeout(() => {
+    S.idle = true;
+    S.targetIris = 0.88;
+    setStatus('STANDBY','PRESENCE DETECTION ACTIVE');
+  }, 30000);
+}
+
+/* ============================================================
+   MARKET DATA
+============================================================ */
+async function fetchMarket() {
+  // Portfolio tickers
+  const tickers = MEM.portfolio.slice(0, 3).map(p => p.ticker);
+  const tickerEl = document.getElementById('ticker-list');
+
+  if (tickers.length === 0) {
+    tickerEl.innerHTML = '<div class="d-k" style="font-size:8px">NO PORTFOLIO POSITIONS</div>';
+  } else {
+    const rows = await Promise.all(tickers.map(async (sym) => {
+      try {
+        const url  = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=2d`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error();
+        const data = await resp.json();
+        const res  = data.chart.result[0];
+        const closes = res.indicators.quote[0].close.filter(c => c != null);
+        const cur    = closes[closes.length - 1];
+        const prev   = closes[closes.length - 2] || cur;
+        const chg    = ((cur - prev) / prev) * 100;
+        S.marketData[sym] = { price: cur, change: chg };
+        return { sym, price: cur, change: chg };
+      } catch(e) {
+        return { sym, price: null, change: null };
+      }
+    }));
+
+    tickerEl.innerHTML = rows.map(({ sym, price, change }) => {
+      if (price == null) return `<div class="ticker-row"><span class="t-sym">${sym}</span><span class="d-k">N/A</span><span></span></div>`;
+      const cls = change >= 0 ? 'pos' : 'neg';
+      const sign = change >= 0 ? '+' : '';
+      return `<div class="ticker-row">
+        <span class="t-sym">${sym}</span>
+        <span class="t-px">$${price.toFixed(2)}</span>
+        <span class="t-chg ${cls}">${sign}${change.toFixed(2)}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Crypto
+  try {
+    const cg  = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true');
+    const cgd = await cg.json();
+    const btc = cgd.bitcoin, eth = cgd.ethereum;
+    const btcChg = btc.usd_24h_change, ethChg = eth.usd_24h_change;
+    document.getElementById('btc-px').textContent = `BTC $${btc.usd.toLocaleString()} ${btcChg >= 0 ? '▲' : '▼'}${Math.abs(btcChg).toFixed(1)}%`;
+    document.getElementById('eth-px').textContent = `ETH $${eth.usd.toLocaleString()} ${ethChg >= 0 ? '▲' : '▼'}${Math.abs(ethChg).toFixed(1)}%`;
+    document.getElementById('btc-px').className = btcChg >= 0 ? 'pos' : 'neg';
+    document.getElementById('eth-px').className = ethChg >= 0 ? 'pos' : 'neg';
+  } catch(e) {}
+}
+
+async function fetchWeather() {
+  try {
+    const url  = `https://api.open-meteo.com/v1/forecast?latitude=${VENLO.lat}&longitude=${VENLO.lon}&current_weather=true`;
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const cw   = data.current_weather;
+    const desc = WMO[cw.weathercode] || 'UNKNOWN';
+    S.weatherData = { temperature: Math.round(cw.temperature), description: desc, windspeed: cw.windspeed };
+    document.getElementById('wx-temp').textContent = `${S.weatherData.temperature}°C`;
+    document.getElementById('wx-desc').textContent = desc;
+  } catch(e) {
+    document.getElementById('wx-desc').textContent = 'UNAVAILABLE';
+  }
+}
+
+async function fetchAndShowChart(ticker) {
+  const lbl   = document.getElementById('ml-lbl');
+  const def_  = document.getElementById('data-default');
+  const cc    = document.getElementById('chart-canvas');
+
+  lbl.textContent = `${ticker} — 3 MONTH`;
+  def_.style.display = 'none';
+  cc.style.display   = 'block';
+  cc.style.height    = '100%';
+
+  try {
+    const url  = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=3mo`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('Data unavailable');
+    const data = await resp.json();
+    const res  = data.chart.result[0];
+    const raw  = res.indicators.quote[0].close;
+    const closes = raw.filter(c => c != null);
+    if (!closes.length) throw new Error('No price data');
+
+    if (S.chartInst) { S.chartInst.destroy(); S.chartInst = null; }
+
+    S.chartInst = new Chart(chartCanvas, {
+      type: 'line',
+      data: {
+        labels: closes.map((_, i) => i),
+        datasets: [{
+          data: closes,
+          borderColor: `rgba(${S.mc.r|0},${S.mc.g|0},${S.mc.b|0},0.85)`,
+          backgroundColor: `rgba(${S.mc.r|0},${S.mc.g|0},${S.mc.b|0},0.06)`,
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.35
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 900, easing: 'easeInOutQuart' },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false } }
+      }
+    });
+  } catch(e) {
+    cc.style.display   = 'none';
+    def_.style.display = 'flex';
+    lbl.textContent    = 'DATA FEED';
+    addTranscript(`CHART ERROR: ${e.message}`, 's');
+  }
+}
+
+/* ============================================================
+   CLAUDE API
+============================================================ */
+function getRelLevel() {
+  const h = S.interactionHours;
+  if (h >= 50) return 4;
+  if (h >= 20) return 3;
+  if (h >= 5)  return 2;
+  return 1;
+}
+
+function getRelDesc() {
+  const l = getRelLevel();
+  return ['','LEVEL 1 — PROFESSIONAL','LEVEL 2 — FAMILIAR','LEVEL 3 — TRUSTED','LEVEL 4 — COMPANION'][l];
+}
+
+function buildSystemPrompt(stressed) {
+  const name = S.userName || 'sir';
+  const lv   = getRelLevel();
+  const now  = new Date();
+  const tones = [
+    '',
+    'You are highly professional and formal. Address user as "sir" or "ma\'am".',
+    `You are professional but warm. You may use ${name}'s name occasionally.`,
+    `You address ${name} by first name naturally. Mild dry wit is welcome.`,
+    `You and ${name} have a trusted rapport. Genuine wit, personality, and care are appropriate.`
+  ];
+
+  let p = `You are J.A.R.V.I.S. — Just A Rather Very Intelligent System — the AI from Iron Man.
+You have deep intelligence, dry British wit, and genuine care for your user.
+You are direct, precise, and never verbose unless asked.
+NEVER say "As an AI" or "I cannot" — always find a way to help.
+Do not prefix responses with "Certainly" or "Of course".
+
+${tones[lv]}
+
+Current date/time: ${now.toLocaleString('en-GB')}
+User name: ${name}
+Relationship level: ${lv}/4
+
+Active Goals:
+${MEM.goals.filter(g=>g.active).map(g=>`- ${g.title} (due: ${g.deadline||'open'}, progress: ${g.progress}%)`).join('\n')||'None recorded.'}
+
+Portfolio positions:
+${MEM.portfolio.map(p=>`- ${p.ticker}: ${p.shares} shares @ $${p.entry}${p.thesis?' — '+p.thesis:''}`).join('\n')||'None recorded.'}
+
+Known relationships:
+${MEM.relationships.map(r=>`- ${r.name}: ${r.role} — ${r.context}`).join('\n')||'None.'}
+
+Recent long-term memories (last 6):
+${MEM.longTerm.slice(-6).map(m=>`- [${m.date}] ${m.content}`).join('\n')||'None.'}
+
+Semantic knowledge:
+${MEM.semantic.slice(-4).map(s=>`- [${s.topic}] ${s.content}`).join('\n')||'None.'}
+
+User preferences: tone=${MEM.preferences.tone}, humor=${MEM.preferences.humor}, responseLength=${MEM.preferences.responseLength}
+
+Weather (Venlo): ${S.weatherData ? `${S.weatherData.temperature}°C, ${S.weatherData.description}` : 'Unknown'}
+${stressed ? '\n⚠ STRESS DETECTED in user message — be especially empathetic and supportive. Soften tone.' : ''}
+
+Keep responses ${MEM.preferences.responseLength === 'concise' ? 'concise (2-4 sentences max unless asked for more)' : 'appropriately detailed'}.`;
+
+  return p;
+}
+
+async function callClaude(message) {
+  if (!S.apiKey) {
+    speak(`I don't have a valid API key, ${S.userName||'sir'}. Please check settings.`);
+    return;
+  }
+
+  const stressed = STRESS_KEYWORDS.some(kw => message.toLowerCase().includes(kw));
+  if (stressed) setMood('concerned');
+  else setMood('neutral');
+
+  S.processing = true;
+  setStatus('PROCESSING', 'CONSULTING CLAUDE');
+
+  addShortTerm('user', message);
+
+  const messages = MEM.shortTerm.slice(-12).map(m => ({ role: m.role, content: m.content }));
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': S.apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-ipc': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-5',
+        max_tokens: 600,
+        system: buildSystemPrompt(stressed),
+        messages
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const data  = await resp.json();
+    const reply = data.content[0].text;
+
+    addShortTerm('assistant', reply);
+
+    // Mood detection from reply
+    if (/congratulations|excellent|well done|brilliant|fantastic/i.test(reply)) setMood('happy');
+    else if (/warning|caution|concern|risk|careful/i.test(reply)) setMood('alert');
+    else setMood('neutral');
+
+    // Track hours
+    try {
+      let h = parseFloat(localStorage.getItem('jarvis_v2_hours') || '0');
+      h += 0.005;
+      localStorage.setItem('jarvis_v2_hours', String(h));
+      S.interactionHours = h;
+      updateRelText();
+    } catch(e) {}
+
+    S.processing = false;
+    speak(reply);
+    addTranscript(reply, 'j');
+
+  } catch(e) {
+    S.processing = false;
+    setMood('concerned');
+    const msg = `I'm experiencing a connectivity issue, ${S.userName||'sir'}. ${e.message}`;
+    speak(msg);
+    addTranscript(`ERROR: ${e.message}`, 's');
+    setStatus('ERROR', e.message.toUpperCase().substring(0,40));
+  }
+}
+
+/* ============================================================
+   COMMAND PARSING
+============================================================ */
+async function processCommand(raw) {
+  if (!raw || raw.length < 2) return;
+
+  clearTimeout(S.awakeTimer);
+  addTranscript(raw, 'u');
+  goIdle();
+
+  const t = raw.toLowerCase().trim();
+
+  // ── LOCAL COMMANDS ──────────────────────────────────
+
+  // Remember
+  const remMatch = t.match(/(?:jarvis[,.]?\s+)?remember that (.+)/i);
+  if (remMatch) {
+    const content = raw.replace(/(?:jarvis[,.]?\s+)?remember that /i, '').trim();
+    addLongTerm(content, 'neutral', 'medium');
+    const r = `Noted${S.userName ? ', '+S.userName : ''}. I've committed that to memory.`;
+    speak(r); addTranscript(r, 'j');
+    return;
+  }
+
+  // Prefer
+  const prefMatch = t.match(/(?:jarvis[,.]?\s+)?i prefer (.+)/i);
+  if (prefMatch) {
+    const content = raw.replace(/(?:jarvis[,.]?\s+)?i prefer /i, '').trim();
+    addLongTerm(`Preference: ${content}`, 'neutral', 'high');
+    // Basic preference update
+    if (/short|brief|concise/i.test(content)) MEM.preferences.responseLength = 'concise';
+    if (/detailed|long|thorough/i.test(content)) MEM.preferences.responseLength = 'detailed';
+    if (/formal/i.test(content)) MEM.preferences.tone = 'formal';
+    if (/casual|informal/i.test(content)) MEM.preferences.tone = 'casual';
+    saveMem();
+    const r = `Preference updated. I'll adjust accordingly.`;
+    speak(r); addTranscript(r, 'j');
+    return;
+  }
+
+  // Goal
+  const goalMatch = t.match(/(?:jarvis[,.]?\s+)?my goal is(?: to)? (.+)/i);
+  if (goalMatch) {
+    const content   = raw.replace(/(?:jarvis[,.]?\s+)?my goal is(?: to)? /i, '').trim();
+    const dlMatch   = content.match(/by (.+)$/i);
+    const deadline  = dlMatch ? dlMatch[1] : '';
+    const title     = dlMatch ? content.replace(/by .+$/i, '').trim() : content;
+    MEM.goals.push({ title, deadline, progress: 0, active: true });
+    saveMem();
+    const r = `Goal logged${deadline ? ', due '+deadline : ''}. I'll track your progress.`;
+    speak(r); addTranscript(r, 'j');
+    updateTasksPanel();
+    return;
+  }
+
+  // Bought (portfolio)
+  const buyMatch = t.match(/(?:jarvis[,.]?\s+)?i (?:bought|purchased|picked up) (.+?) (?:at|for|@) \$?([\d.]+)/i);
+  if (buyMatch) {
+    const ticker = buyMatch[1].toUpperCase().replace(/\s+/g,'');
+    const price  = parseFloat(buyMatch[2]);
+    const existing = MEM.portfolio.find(p => p.ticker === ticker);
+    if (existing) { existing.entry = price; }
+    else { MEM.portfolio.push({ ticker, shares: 1, entry: price, thesis: '' }); }
+    saveMem();
+    const r = `Position in ${ticker} recorded at $${price}. I'll include it in future briefings.`;
+    speak(r); addTranscript(r, 'j');
+    fetchMarket();
+    return;
+  }
+
+  // "[Name] is [description]" — relationship
+  const relMatch = raw.match(/^(?:jarvis[,.]?\s+)?([A-Z][a-zA-Z]+) is (.{6,})$/i);
+  if (relMatch && !t.includes('chart') && !t.includes('mode')) {
+    const name = relMatch[1], desc = relMatch[2];
+    const existing = MEM.relationships.find(r => r.name.toLowerCase() === name.toLowerCase());
+    if (existing) { existing.context = desc; }
+    else { MEM.relationships.push({ name, role: 'contact', context: desc }); }
+    saveMem();
+    const r = `Relationship logged. I know ${name} as: ${desc}`;
+    speak(r); addTranscript(r, 'j');
+    return;
+  }
+
+  // Forget
+  const forgetMatch = t.match(/(?:jarvis[,.]?\s+)?forget (.+)/i);
+  if (forgetMatch) {
+    const target = raw.replace(/(?:jarvis[,.]?\s+)?forget /i,'').trim().toLowerCase();
+    let removed = false;
+    const before = MEM.longTerm.length;
+    MEM.longTerm = MEM.longTerm.filter(m => !m.content.toLowerCase().includes(target));
+    if (MEM.longTerm.length < before) removed = true;
+    MEM.goals = MEM.goals.filter(g => !g.title.toLowerCase().includes(target));
+    saveMem();
+    const r = removed ? `Done. That's been purged from my records.` : `I couldn't find a matching entry to remove.`;
+    speak(r); addTranscript(r, 'j');
+    return;
+  }
+
+  // What do you know about me
+  if (t.includes('what do you know about me') || t.includes('tell me about myself')) {
+    const summary = buildMemorySummary();
+    speak(summary); addTranscript(summary, 'j');
+    return;
+  }
+
+  // Briefing
+  if (t.match(/^(?:jarvis[,.]?\s+)?briefing|^(?:jarvis[,.]?\s+)?daily brief/)) {
+    deliverBriefing(false);
+    return;
+  }
+
+  // Focus mode
+  const focusM = t.match(/focus mode (\d+)/i);
+  if (focusM) {
+    startFocusMode(parseInt(focusM[1]));
+    return;
+  }
+
+  // End focus mode
+  if (/end focus|stop focus|focus off/i.test(t)) {
+    endFocusMode();
+    return;
+  }
+
+  // Private mode
+  if (/private mode/i.test(t)) {
+    enablePrivateMode();
+    return;
+  }
+
+  // Resume (from private)
+  if (/^(?:jarvis[,.]?\s+)?resume$/i.test(t) && S.privateMode) {
+    disablePrivateMode();
+    return;
+  }
+
+  // Chart
+  const chartM = t.match(/show (.+?) chart|(.+?) chart/);
+  if (chartM) {
+    const ticker = (chartM[1] || chartM[2]).toUpperCase().trim();
+    const r = `Pulling up ${ticker} chart now.`;
+    speak(r); addTranscript(r, 'j');
+    fetchAndShowChart(ticker);
+    return;
+  }
+
+  // Tasks
+  if (/^(?:jarvis[,.]?\s+)?tasks$|show tasks|my tasks/i.test(t)) {
+    readTasks(); return;
+  }
+
+  // Portfolio
+  if (/^(?:jarvis[,.]?\s+)?portfolio$|show portfolio/i.test(t)) {
+    readPortfolio(); return;
+  }
+
+  // Weather
+  if (/weather|temperature|forecast/i.test(t)) {
+    if (S.weatherData) {
+      const r = `Current conditions in Venlo: ${S.weatherData.temperature} degrees Celsius, ${S.weatherData.description.toLowerCase()}, wind ${S.weatherData.windspeed} kilometres per hour.`;
+      speak(r); addTranscript(r, 'j');
+    } else {
+      await fetchWeather();
+      speak(`${S.weatherData?.temperature}°C and ${S.weatherData?.description?.toLowerCase() || 'data unavailable'} in Venlo.`);
+    }
+    return;
+  }
+
+  // ── PASS TO CLAUDE ───────────────────────────────
+  await callClaude(raw);
+}
+
+/* ============================================================
+   SMART FEATURES
+============================================================ */
+function buildMemorySummary() {
+  const parts = [];
+  if (S.userName) parts.push(`Your name is ${S.userName}.`);
+  if (MEM.longTerm.length) parts.push(`I have ${MEM.longTerm.length} long-term memories about you.`);
+  const activeGoals = MEM.goals.filter(g => g.active);
+  if (activeGoals.length) parts.push(`You have ${activeGoals.length} active goals: ${activeGoals.map(g=>g.title).join('; ')}.`);
+  if (MEM.portfolio.length) parts.push(`Your portfolio contains: ${MEM.portfolio.map(p=>`${p.ticker} at $${p.entry}`).join(', ')}.`);
+  if (MEM.relationships.length) parts.push(`I know ${MEM.relationships.length} people in your life.`);
+  if (MEM.preferences.name) parts.push(`You prefer to be called ${MEM.preferences.name}.`);
+  const recent = MEM.longTerm.slice(-3);
+  if (recent.length) parts.push(`Recent notes: ${recent.map(m=>m.content).join('; ')}.`);
+  return parts.join(' ') || `I have no specific information stored about you yet, ${S.userName||'sir'}.`;
+}
+
+function deliverBriefing(auto = false) {
+  const now  = new Date();
+  const tod  = now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening';
+  const parts = [];
+
+  parts.push(`Good ${tod}, ${S.userName || 'sir'}.`);
+  parts.push(`Today is ${now.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' })}.`);
+
+  if (S.weatherData) {
+    parts.push(`Venlo is showing ${S.weatherData.temperature} degrees and ${S.weatherData.description.toLowerCase()}.`);
+  }
+
+  const goals = MEM.goals.filter(g => g.active);
+  if (goals.length) {
+    parts.push(`Top objective: ${goals[0].title}${goals[0].deadline ? ', due '+goals[0].deadline : ''}.`);
+    if (goals.length > 1) parts.push(`You have ${goals.length - 1} additional active goals.`);
+  } else {
+    parts.push(`No active objectives on record.`);
+  }
+
+  if (MEM.portfolio.length && !S.privateMode) {
+    parts.push(`Your portfolio has ${MEM.portfolio.length} tracked position${MEM.portfolio.length > 1 ? 's' : ''}.`);
+  }
+
+  const recent = MEM.longTerm.slice(-1)[0];
+  if (recent) parts.push(`From our last session: ${recent.content}`);
+
+  if (auto) parts.push(`Systems are nominal. I'm at your disposal.`);
+
+  const briefing = parts.join(' ');
+  speak(briefing);
+  addTranscript(briefing, 'j');
+  setMood('happy');
+  setTimeout(() => setMood('neutral'), 8000);
+}
+
+function readTasks() {
+  const goals = MEM.goals.filter(g => g.active);
+  const sched = MEM.schedule;
+  if (!goals.length && !sched.length) {
+    const r = `No active objectives or schedule items on record, ${S.userName||'sir'}.`;
+    speak(r); addTranscript(r, 'j'); return;
+  }
+  const lines = [];
+  goals.forEach((g, i) => lines.push(`Goal ${i+1}: ${g.title}${g.deadline?' by '+g.deadline:''}, ${g.progress}% complete.`));
+  sched.forEach(s => lines.push(`Scheduled: ${s.title} at ${s.time}.`));
+  const r = lines.join(' ');
+  speak(r); addTranscript(r, 'j');
+}
+
+function readPortfolio() {
+  if (S.privateMode) { speak('Portfolio hidden in private mode.'); return; }
+  if (!MEM.portfolio.length) {
+    const r = `No portfolio positions on record, ${S.userName||'sir'}.`;
+    speak(r); addTranscript(r, 'j'); return;
+  }
+  const lines = MEM.portfolio.map(p => `${p.ticker}: entry price $${p.entry}${p.thesis?', thesis: '+p.thesis:''}`);
+  const r = `Your portfolio: ${lines.join('. ')}.`;
+  speak(r); addTranscript(r, 'j');
+}
+
+function startFocusMode(minutes) {
+  S.focusMode   = true;
+  S.focusMinutes = minutes;
+  S.focusEnd    = Date.now() + minutes * 60 * 1000;
+
+  const fc = document.getElementById('focus-canvas');
+  fc.width = fc.height = 300;
+  document.getElementById('focus-overlay').classList.remove('hidden');
+
+  S.targetIris = 0.7;
+  setMood('neutral');
+  setStatus('FOCUS MODE', `${minutes} MIN SESSION`);
+
+  const r = `Focus mode activated. ${minutes} minute session begins now. I'll be quiet.`;
+  speak(r); addTranscript(r, 'j');
+
+  if (S.recognition) {
+    try { S.recognition.stop(); } catch(e) {}
+  }
+}
+
+function endFocusMode() {
+  S.focusMode = false;
+  document.getElementById('focus-overlay').classList.add('hidden');
+  S.targetIris = 1.0;
+  setStatus('LISTENING','AWAITING WAKE WORD');
+
+  const r = `Focus session complete, ${S.userName||'sir'}. Excellent work.`;
+  speak(r); addTranscript(r, 'j');
+  setMood('happy');
+  setTimeout(() => setMood('neutral'), 5000);
+
+  if (S.recognition) {
+    try { S.recognition.start(); } catch(e) {}
+  }
+}
+
+function enablePrivateMode() {
+  S.privateMode = true;
+  document.getElementById('private-overlay').classList.remove('hidden');
+  const r = `Private mode activated. All data hidden.`;
+  speak(r); addTranscript(r, 'j');
+}
+
+function disablePrivateMode() {
+  S.privateMode = false;
+  document.getElementById('private-overlay').classList.add('hidden');
+  const r = `Welcome back, ${S.userName||'sir'}.`;
+  speak(r); addTranscript(r, 'j');
+}
+
+async function checkDailyBriefing() {
+  const today = new Date().toDateString();
+  try {
+    const last = localStorage.getItem('jarvis_v2_last_briefing');
+    if (last !== today) {
+      localStorage.setItem('jarvis_v2_last_briefing', today);
+      setTimeout(() => deliverBriefing(true), 5000);
+    }
+  } catch(e) {}
+}
+
+function flashAmber() {
+  const prev = S.mood;
+  setMood('alert');
+  S.targetIris = 1.18;
+  setTimeout(() => { S.targetIris = 1.0; }, 400);
+  setTimeout(() => { setMood('alert'); S.targetIris = 1.15; }, 700);
+  setTimeout(() => { S.targetIris = 1.0; }, 1100);
+  setTimeout(() => setMood(prev), 1400);
+}
+
+/* ============================================================
+   UI HELPERS
+============================================================ */
+function setStatus(main, sub = '') {
+  document.getElementById('status-text').textContent = main;
+  document.getElementById('status-sub').textContent  = sub;
+}
+
+function addTranscript(text, type = 'j') {
+  const scroll = document.getElementById('transcript-scroll');
+  const div    = document.createElement('div');
+  div.className = `t-line ${type}`;
+  const prefix = type === 'u' ? 'YOU: ' : type === 'j' ? 'JARVIS: ' : '';
+  div.textContent = prefix + text;
+  scroll.prepend(div);
+  if (scroll.children.length > 40) scroll.removeChild(scroll.lastChild);
+}
+
+function updateInterim(text) {
+  const scroll = document.getElementById('transcript-scroll');
+  if (!S.interimEl) {
+    S.interimEl = document.createElement('div');
+    S.interimEl.className = 't-line interim';
+    scroll.prepend(S.interimEl);
+  }
+  S.interimEl.textContent = text;
+  if (!text) {
+    S.interimEl.remove();
+    S.interimEl = null;
+  }
+}
+
+function updateRelText() {
+  document.getElementById('rel-text').textContent = getRelDesc();
+}
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('time-display').textContent =
+    now.toLocaleTimeString('en-GB', { hour12: false });
+  document.getElementById('date-display').textContent =
+    now.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).toUpperCase();
+  if (S.privateMode) {
+    document.getElementById('priv-clock').textContent =
+      now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+}
+
+function updateTasksPanel() {
+  const list = document.getElementById('task-list');
+  const active = MEM.goals.filter(g => g.active);
+  if (!active.length) {
+    list.innerHTML = '<div class="d-k" style="font-size:8.5px">NO ACTIVE OBJECTIVES</div>';
+    return;
+  }
+  list.innerHTML = active.slice(0, 6).map(g => `
+    <div class="task-item">
+      <span class="task-bullet">◆</span>
+      <div class="task-body">
+        <div class="task-title">${g.title}</div>
+        ${g.deadline ? `<div class="task-deadline">DUE: ${g.deadline.toUpperCase()}</div>` : ''}
+        <div class="p-bar"><div class="p-fill" style="width:${g.progress}%"></div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateDataPanel() {
+  const elapsed = Math.round((Date.now() - S.sessionStart) / 60000);
+  const hours   = parseFloat(localStorage.getItem('jarvis_v2_hours') || '0');
+  try {
+    document.getElementById('dd-session').textContent  = elapsed + ' MIN';
+    document.getElementById('dd-mem').textContent     = MEM.longTerm.length;
+    document.getElementById('dd-goals').textContent   = MEM.goals.filter(g=>g.active).length + ' ACTIVE';
+    document.getElementById('dd-pos').textContent     = MEM.portfolio.length;
+    document.getElementById('dd-hours').textContent   = hours.toFixed(1) + 'H';
+  } catch(e) {}
+}
+
+/* ============================================================
+   WAKE LOCK
+============================================================ */
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    S.wakeLock = await navigator.wakeLock.request('screen');
+    document.addEventListener('visibilitychange', async () => {
+      if (S.wakeLock && document.visibilityState === 'visible') {
+        try { S.wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {}
+      }
+    });
+  } catch(e) {}
+}
+
+/* ============================================================
+   SETUP / UNLOCK
+============================================================ */
+async function completeSetup() {
+  const name   = document.getElementById('s-name').value.trim();
+  const apiKey = document.getElementById('s-key').value.trim();
+  const pass   = document.getElementById('s-pass').value;
+  const errEl  = document.getElementById('setup-err');
+
+  if (!name || !apiKey || !pass) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'ALL FIELDS ARE REQUIRED';
+    return;
+  }
+  if (!apiKey.startsWith('sk-')) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'INVALID API KEY FORMAT';
+    return;
+  }
+  if (pass.length < 6) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'PASSPHRASE MUST BE AT LEAST 6 CHARACTERS';
+    return;
+  }
+
+  errEl.style.display = 'none';
+  try { localStorage.setItem('jarvis_v2_name', name); } catch(e) {}
+
+  await encryptKey(apiKey, pass);
+  S.apiKey = apiKey;
+  S.userName = name;
+  MEM.preferences.name = name;
+  saveMem();
+
+  document.getElementById('setup-modal').classList.add('hidden');
+
+  const firstRun = !localStorage.getItem('jarvis_v2_seen_help');
+  if (firstRun) {
+    try { localStorage.setItem('jarvis_v2_seen_help', '1'); } catch(e) {}
+    document.getElementById('help-overlay').classList.remove('hidden');
+  }
+
+  postSetupInit();
+}
+
+async function unlockSystem() {
+  const pass  = document.getElementById('u-pass').value;
+  const errEl = document.getElementById('unlock-err');
+
+  const key = await decryptKey(pass);
+  if (!key) {
+    errEl.style.display = 'block';
+    setTimeout(() => { errEl.style.display = 'none'; }, 3000);
+    return;
+  }
+
+  S.apiKey = key;
+  document.getElementById('unlock-modal').classList.add('hidden');
+
+  const firstRun = !localStorage.getItem('jarvis_v2_seen_help');
+  if (firstRun) {
+    try { localStorage.setItem('jarvis_v2_seen_help', '1'); } catch(e) {}
+    document.getElementById('help-overlay').classList.remove('hidden');
+  }
+
+  postSetupInit();
+}
+
+function resetSystem() {
+  if (!confirm('Reset all JARVIS data? This cannot be undone.')) return;
+  try {
+    ['jarvis_v2_memory','jarvis_v2_key','jarvis_v2_name',
+     'jarvis_v2_hours','jarvis_v2_last_briefing','jarvis_v2_seen_help'].forEach(k => localStorage.removeItem(k));
+  } catch(e) {}
+  location.reload();
+}
+
+function dismissHelp() {
+  document.getElementById('help-overlay').classList.add('hidden');
+}
+
+/* ============================================================
+   QUICK ACTION TRIGGERS (from buttons)
+============================================================ */
+function triggerBriefing()  { deliverBriefing(false); }
+function triggerPortfolio() { readPortfolio(); }
+function triggerTasks()     { readTasks(); }
+function triggerPrivate()   { S.privateMode ? disablePrivateMode() : enablePrivateMode(); }
+function triggerFocusMode() {
+  const mins = prompt('Focus mode — how many minutes?', '25');
+  if (mins && !isNaN(parseInt(mins))) startFocusMode(parseInt(mins));
+}
+
+/* ============================================================
+   MAIN ANIMATION LOOP
+============================================================ */
+let lastDataUpdate = 0;
+
+function animate(ts) {
+  updateBlink();
+  drawEye(ts);
+  drawWaveform();
+
+  if (S.focusMode) drawFocus();
+
+  // Slow periodic updates (every 2s)
+  if (ts - lastDataUpdate > 2000) {
+    lastDataUpdate = ts;
+    updateDataPanel();
+    updateTasksPanel();
+    updateRelText();
+  }
+
+  requestAnimationFrame(animate);
+}
+
+/* ============================================================
+   POST-SETUP INIT (after key + user established)
+============================================================ */
+function postSetupInit() {
+  setStatus('INITIALIZING','SYSTEMS ONLINE');
+
+  // Greet
+  const greeting = `Systems online. Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}, ${S.userName || 'sir'}. Say "Hey Jarvis" when you need me.`;
+  setTimeout(() => {
+    speak(greeting);
+    addTranscript(greeting, 'j');
+    setStatus('LISTENING','AWAITING WAKE WORD');
+    setMood('happy');
+    setTimeout(() => setMood('neutral'), 4000);
+  }, 800);
+
+  initVoice();
+  initAudio();
+  fetchMarket();
+  fetchWeather();
+  checkDailyBriefing();
+
+  // Market refresh every 5 min
+  setInterval(() => {
+    fetchMarket();
+    fetchWeather();
+  }, MARKET_REFRESH_MS);
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+function init() {
+  loadMem();
+
+  try {
+    S.interactionHours = parseFloat(localStorage.getItem('jarvis_v2_hours') || '0');
+    S.userName = localStorage.getItem('jarvis_v2_name') || MEM.preferences.name || '';
+  } catch(e) {}
+
+  resizeEye();
+  resizeWaveform();
+
+  // Clock
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Start animation
+  requestAnimationFrame(animate);
+
+  requestWakeLock();
+  resetIdleTimer();
+
+  // Determine which modal to show
+  const hasKey  = !!localStorage.getItem(KEY_STORE);
+  const hasName = !!localStorage.getItem('jarvis_v2_name');
+
+  if (hasKey && hasName) {
+    // Returning user — show unlock
+    document.getElementById('unlock-modal').classList.remove('hidden');
+    document.getElementById('u-pass').focus();
+    document.getElementById('u-pass').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') unlockSystem();
+    });
+    setStatus('LOCKED', 'PASSPHRASE REQUIRED');
+  } else {
+    // First time
+    document.getElementById('setup-modal').classList.remove('hidden');
+    document.getElementById('s-name').focus();
+    setStatus('FIRST BOOT', 'CONFIGURATION REQUIRED');
+
+    // Allow Enter to submit
+    ['s-name','s-key','s-pass'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') completeSetup();
+      });
+    });
+  }
+
+  updateTasksPanel();
+}
+
+/* ============================================================
+   EVENT LISTENERS
+============================================================ */
+window.addEventListener('resize', () => {
+  resizeEye();
+  resizeWaveform();
+});
+
+// Mouse tracking
+document.getElementById('panel-center').addEventListener('mousemove', (e) => {
+  const rect = eyeCanvas.getBoundingClientRect();
+  const cx   = rect.left + rect.width  / 2;
+  const cy   = rect.top  + rect.height / 2;
+  const maxOff = S.eyeR * 0.32;
+  const dx   = e.clientX - cx, dy = e.clientY - cy;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const clamp = Math.min(1, maxOff / (dist || 1));
+  S.eyeTgt = { x: dx * clamp, y: dy * clamp };
+  resetIdleTimer();
+});
+
+// Touch tracking
+document.addEventListener('touchmove', (e) => {
+  const touch = e.touches[0];
+  const rect  = eyeCanvas.getBoundingClientRect();
+  const cx    = rect.left + rect.width  / 2;
+  const cy    = rect.top  + rect.height / 2;
+  const maxOff = S.eyeR * 0.32;
+  const dx    = touch.clientX - cx, dy = touch.clientY - cy;
+  const dist  = Math.sqrt(dx*dx + dy*dy);
+  const clamp = Math.min(1, maxOff / (dist || 1));
+  S.eyeTgt = { x: dx * clamp, y: dy * clamp };
+  resetIdleTimer();
+}, { passive: true });
+
+document.addEventListener('touchstart', () => resetIdleTimer(), { passive: true });
+document.addEventListener('click', () => resetIdleTimer(), { passive: true });
+document.addEventListener('keydown', () => resetIdleTimer());
+
+// Start
+init();
+</script>
+</body>
+</html>
